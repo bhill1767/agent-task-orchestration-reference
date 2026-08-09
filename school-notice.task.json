@@ -1,0 +1,14 @@
+{
+  "id": "task-school-notice-001",
+  "request": "The school sent a picture-day notice. Figure out what I need to do and remind me the night before.",
+  "actionType": "create_reminder",
+  "confidence": 0.94,
+  "explicitApproval": true,
+  "missingContext": [],
+  "evidence": [
+    {
+      "source": "school-notice.pdf",
+      "fact": "Picture day is September 18. Order form is optional."
+    }
+  ]
+}

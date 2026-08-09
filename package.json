@@ -1,0 +1,14 @@
+{
+  "name": "agent-task-orchestration-reference",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference task-state and human-handoff policy for controlled AI workflows.",
+  "scripts": {
+    "demo": "node demo.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
