@@ -1,43 +1,38 @@
-const SENSITIVE_ACTIONS = new Set([
-  "spend_money",
-  "change_account",
-  "share_sensitive_data",
-  "book_or_cancel_without_confirmation",
-]);
+// Only approved reminder preparation is in scope. This module never executes actions.
+const text = value => typeof value === "string" && value.trim().length > 0;
 
 export function decideRoute(task) {
   const reasons = [];
-
-  if (task.confidence < 0.85) {
-    reasons.push("The request is not clear enough for an autonomous action.");
+  if (!text(task?.id)) reasons.push("Identify the task.");
+  if (task?.actionType !== "create_reminder") {
+    reasons.push("Only reminder preparation can proceed automatically.");
   }
-
-  if (task.missingContext.length > 0) {
-    reasons.push(`Missing context: ${task.missingContext.join(", ")}.`);
+  if (task?.explicitApproval !== true) reasons.push("Confirm approval.");
+  const confidence = task?.confidence;
+  if (!Number.isFinite(confidence) || confidence < 0.85 || confidence > 1) {
+    reasons.push("Check the request and its confidence score.");
   }
-
-  if (SENSITIVE_ACTIONS.has(task.actionType) && !task.explicitApproval) {
-    reasons.push("The requested action requires explicit approval.");
+  if (!Array.isArray(task?.missingContext) || !task.missingContext.every(text)) {
+    reasons.push("Verify the missing-context checklist.");
+  } else if (task.missingContext.length) {
+    reasons.push("Missing context: " + task.missingContext.join(", ") + ".");
   }
-
-  return reasons.length === 0
-    ? { route: "AUTOMATE", reasons: ["Task is clear, authorized, and low risk."] }
-    : { route: "HUMAN_REVIEW", reasons };
+  if (reasons.length) return { route: "HUMAN_REVIEW", reasons };
+  return { route: "AUTOMATE", reasons: ["Prepare the approved reminder locally."] };
 }
 
 export function buildHandoff(task, decision) {
   if (decision.route !== "HUMAN_REVIEW") {
-    throw new Error("A handoff can only be built for a human-review decision.");
+    throw new Error("A handoff requires a human-review decision.");
   }
-
   return {
-    taskId: task.id,
-    requestedOutcome: task.request,
-    requestedAction: task.actionType,
-    evidence: task.evidence,
-    missingContext: task.missingContext,
+    taskId: task?.id ?? null,
+    requestedOutcome: task?.request ?? null,
+    requestedAction: task?.actionType ?? null,
+    evidence: Array.isArray(task?.evidence) ? task.evidence : [],
+    missingContext: Array.isArray(task?.missingContext) ? task.missingContext : null,
     whyHumanIsNeeded: decision.reasons,
-    decisionNeeded: "Confirm the missing information or approve the sensitive action.",
+    decisionNeeded: "Review the reasons and confirm the next step.",
     status: "AWAITING_HUMAN_DECISION",
   };
 }

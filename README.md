@@ -1,59 +1,39 @@
-# Agent Task Orchestration Reference
+# When should a CRM reminder stop?
 
-A small, runnable reference for agentic systems that must turn a messy request into a controlled next action.
+A customer accepts quote A. Quote B stays open. If the CRM closes every reminder for that customer, the sales team loses a legitimate follow-up. If the CRM ignores the acceptance, the customer gets a reminder for something they already bought.
 
-It models a rule that is easy to say and easy to miss in implementation: an agent may automate low-risk work, but it must hand off when the request is ambiguous, requires a sensitive action, or exceeds the authority it has been given.
+## Quote follow-up
 
-This is a public reference implementation, not a client codebase. It contains no credentials, client data, vendor secrets, or production integrations.
+This [JavaScript example](./quote-review.js) checks each reminder against a fictional account and quote. It returns a decision without sending a message or changing a CRM record.
 
-## What it demonstrates
+| Event | Result | Reason |
+| --- | --- | --- |
+| Quote A accepted | `SKIP_CLOSED` | The old reminder no longer applies. |
+| Quote B open and due | `PREPARE_DRAFT` | The account allows reminders and exactly 1 quote matches. |
+| Same reminder retries | `SKIP_DUPLICATE` | This run already recorded the same account, quote, and reminder. |
+| Customer opts out | `STOP_ALL` | The stop applies across quotes, including retries. |
 
-- A durable task contract: request, normalized task, evidence, status, and audit events.
-- Explicit authority boundaries before a tool action is allowed.
-- Deterministic human handoff with the context and decision needed to finish a task.
-- Task-specific state instead of unconstrained permanent memory.
-- A testable policy layer that can sit behind a chat interface, workflow engine, or operations queue.
+If 2 quotes match the same ID, the rule returns `REVIEW_MATCH`. Missing permission holds the reminder. The [tests](./review.test.js) show both cases.
 
-## Design
+## Run the examples
 
-```mermaid
-flowchart LR
-  Request[Messy user request] --> Normalize[Normalize task]
-  Normalize --> Policy{Authority + confidence check}
-  Policy -->|Low-risk / clear| Automate[Tool action]
-  Policy -->|Ambiguous / sensitive| Handoff[Human operations queue]
-  Automate --> Evidence[Evidence + audit event]
-  Handoff --> Evidence
-  Evidence --> Result[Verified next action]
-```
+Use Node.js 18 or later. The examples use built-in modules and fictional records. No install, account, or API key is required.
 
-The policy is intentionally deterministic. An LLM can classify, summarize, research, and propose a plan, but it does not get to decide that it may spend money, change an account, make a high-impact commitment, or act on an unclear instruction.
-
-## Run it
-
-Requires Node.js 18 or newer.
-
-```bash
+```sh
 npm test
 npm run demo
 ```
 
-The demo evaluates two tasks:
+The first 4 lines of demo output show the decisions in the table.
 
-1. A school-notice reminder with sufficient context — routed for automated preparation.
-2. An appointment change without the required authorization — routed to a human with a structured handoff.
+## Human review
 
-## What I would add in a product
+The [task policy](./policy.js) also evaluates 2 structured requests. With a complete checklist, explicit approval, and a confidence score from 0.85 through 1, it allows preparation of a school reminder. An ambiguous appointment change goes to a person with the missing details and the reason for review. Unrecognized actions always go to review.
 
-- Per-user or per-family database isolation and authenticated access.
-- Source links and citations for research-derived answers.
-- Tool adapters with idempotency keys, retries, and auditable execution receipts.
-- A human queue with service-level expectations, ownership, and approval capture.
-- Evaluation cases that measure correct completion, duplicate prevention, and escalation quality.
+The examples start with structured data. They do not call a model, authenticate approvals, execute tasks, or store decisions between runs. The quote example uses a supplied account snapshot and an in-memory set. A production worker needs fresh permission checks before delivery and a durable way to prevent duplicates across workers and restarts.
 
-## Evidence of a live constrained-agent workflow
+## Related walkthrough
 
-This reference is paired with a redacted live walkthrough of an SOP-executing agent: Markdown procedure → constrained plan → live CRM actions → JSONL audit record → completion or failure result.
+[Watch the GoHighLevel audit trail](https://www.loom.com/share/940142ac6cab4f6e825989273f1d5412). This separate recording covers a written procedure, CRM updates, and a record of each action.
 
-https://www.loom.com/share/940142ac6cab4f6e825989273f1d5412
-
+Brian Hill · Clearline Creative
